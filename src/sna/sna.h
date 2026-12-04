@@ -396,6 +396,7 @@ struct sna {
 		bool available;
 		bool open;
 #if HAVE_PRESENT
+		bool flipped; /* a Present flip is on screen */
 		struct list vblank_queue;
 		uint64_t unflip;
 		void *freed_info;
