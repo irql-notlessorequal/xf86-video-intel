@@ -14,4 +14,4 @@ liblegacy_la_LIBADD += \
 		       $(NULL)
 endif
 
-EXTRA_DIST = README
+EXTRA_DIST = README.md
