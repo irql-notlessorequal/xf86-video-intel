@@ -370,13 +370,13 @@ struct sna {
 	} cursor;
 
 	struct sna_dri2 {
-		bool available : 1;
-		bool enable : 1;
-		bool open : 1;
+		bool available;
+		bool enable;
+		bool open;
 
 #if HAVE_DRI2
-		void *flip_pending;
 		unsigned client_count;
+		void *flip_pending;
 #endif
 	} dri2;
 
