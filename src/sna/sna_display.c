@@ -9792,29 +9792,31 @@ again:
 	while (i < len) {
 		struct drm_event *e = (struct drm_event *)&buffer[i];
 
-		/* Note that we cannot rely on the passed in struct sna
-		 * matching the struct sna used for the vblank event (in case
-		 * it was submitted by a different ZaphodHead). When processing
-		 * the event, we must ensure that we only use the pointer
-		 * passed along with the event.
+		/* ZaphodHead screens share the event queue. Use the submitting
+		 * screen for event handling and the queue owner for deferral.
 		 */
-		struct drm_event_vblank *vbl = (struct drm_event_vblank *)e;
-		struct sna_crtc *crtc = (void *)(uintptr_t)vbl->user_data;
-		struct sna_present_event *info = to_present_event(((struct drm_event_vblank*)e)->user_data);
-		/* Extract the underlying sna depending on whether the event is dri2 vs sna_present */
-        struct sna *sna_event = ((uintptr_t)crtc & 2) ? info->sna : to_sna(crtc->base->scrn);
-
 		switch (e->type) {
-		case DRM_EVENT_VBLANK:
-			if (sna_event->mode.flip_active && sna_event->mode.shadow_enabled)
+		case DRM_EVENT_VBLANK: {
+			struct drm_event_vblank *vbl = (struct drm_event_vblank *)e;
+			bool present = vbl->user_data & 2;
+			struct sna *sna_event = present ?
+				to_present_event(vbl->user_data)->sna :
+				sna_dri2_vblank_sna(vbl);
+
+			if (sna_event && sna_event->mode.flip_active &&
+			    sna_event->mode.shadow_enabled)
 				defer_event(sna, e);
-			else if (((uintptr_t)crtc) & 2)
+			else if (present)
 				sna_present_vblank_handler(vbl);
 			else
 				sna_dri2_vblank_handler(vbl);
 			break;
+		}
 		case DRM_EVENT_FLIP_COMPLETE:
 			{
+				struct drm_event_vblank *vbl = (struct drm_event_vblank *)e;
+				struct sna_crtc *crtc = (void *)(uintptr_t)vbl->user_data;
+				struct sna *sna_event = to_sna(crtc->base->scrn);
 				uint64_t msc;
 
 				if (msc64(crtc, vbl->sequence, &msc)) {
