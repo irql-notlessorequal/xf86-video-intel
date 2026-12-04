@@ -1,51 +1,50 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <limits.h>
+#include <sys/types.h>
 
-extern int getline(char **line, size_t *len, FILE *file);
+#define LINE_CHUNK 4096
 
-int getline(char **line, size_t *len, FILE *file)
+ssize_t getline(char **line, size_t *len, FILE *file)
 {
-	char *ptr, *end;
+	size_t used = 0;
 	int c;
 
-	if (*line == NULL) {
+	if (line == NULL || len == NULL) {
 		errno = EINVAL;
-		if (*len == 0)
-			*line = malloc(4096);
-		if (*line == NULL)
-			return -1;
-
-		*len = 4096;
+		return -1;
 	}
 
-	ptr = *line;
-	end = *line + *len;
+	if (*line == NULL)
+		*len = 0;
 
 	while ((c = fgetc(file)) != EOF) {
-		if (ptr + 1 >= end) {
-			char *newline;
-			int offset;
+		if (*len < used + 2) {
+			char *new_line;
 
-			newline = realloc(*line, *len + 4096);
-			if (newline == NULL)
+			if (*len > SSIZE_MAX - LINE_CHUNK) {
+				errno = EOVERFLOW;
+				return -1;
+			}
+
+			new_line = realloc(*line, *len + LINE_CHUNK);
+			if (new_line == NULL)
 				return -1;
 
-			offset = ptr - *line;
-
-			*line = newline;
-			*len += 4096;
-
-			ptr = *line + offset;
-			end = *line + *len;
+			*line = new_line;
+			*len += LINE_CHUNK;
 		}
 
-		*ptr++ = c;
-		if (c == '\n') {
-			*ptr = '\0';
-			return ptr - *line;
-		}
+		(*line)[used++] = c;
+		if (c == '\n')
+			break;
 	}
-	*ptr = '\0';
-	return -1;
+
+	if (used)
+		(*line)[used] = '\0';
+	if (!used || ferror(file))
+		return -1;
+
+	return used;
 }
