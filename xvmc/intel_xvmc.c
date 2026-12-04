@@ -123,7 +123,7 @@ dri2_connect(Display *display)
 
 	dri2_reply = xcb_get_extension_data(c, &xcb_dri2_id);
 
-	if (!dri2_reply) {
+	if (!dri2_reply || !dri2_reply->present) {
 		XVMC_ERR("DRI2 required");
 		return BadValue;
 	}
@@ -136,8 +136,10 @@ dri2_connect(Display *display)
 		xcb_dri2_query_version_reply(c, query_version_cookie, NULL);
 	connect_reply = xcb_dri2_connect_reply(c, connect_cookie, NULL);
 
-	if (!query_version_reply) {
-		XVMC_ERR("DRI2 required");
+	if (!query_version_reply || !connect_reply) {
+		free(query_version_reply);
+		free(connect_reply);
+		XVMC_ERR("DRI2 connect failed");
 		return BadValue;
 	}
 	free(query_version_reply);
@@ -145,6 +147,7 @@ dri2_connect(Display *display)
 	len = xcb_dri2_connect_device_name_length(connect_reply);
 	device_name = malloc(len + 1);
 	if (!device_name) {
+		free(connect_reply);
 		XVMC_ERR("malloc failure");
 		return BadAlloc;
 	}
@@ -165,7 +168,8 @@ dri2_connect(Display *display)
 
 	auth_cookie = xcb_dri2_authenticate(c, root->root, magic);
 	auth_reply = xcb_dri2_authenticate_reply(c, auth_cookie, NULL);
-	if (!auth_reply) {
+	if (!auth_reply || !auth_reply->authenticated) {
+		free(auth_reply);
 		XVMC_ERR("Failed to authenticate magic %d\n", magic);
 		return BadValue;
 	}
