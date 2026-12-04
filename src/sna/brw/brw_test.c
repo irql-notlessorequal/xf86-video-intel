@@ -26,7 +26,10 @@
  */
 
 #include "brw_test.h"
+#include <stdlib.h>
 #include <string.h>
+
+static unsigned int mismatches;
 
 void brw_test_compare(const char *function, int gen,
 		      const struct brw_instruction *new, int num_new,
@@ -36,6 +39,7 @@ void brw_test_compare(const char *function, int gen,
 
 	if (num_new != num_old ||
 	    memcmp(new, old, num_new * sizeof(struct brw_instruction))) {
+		mismatches++;
 		printf ("%s: new\n", function);
 		for (n = 0; n < num_new; n++)
 			brw_disasm(stdout, &new[n], gen);
@@ -48,7 +52,7 @@ void brw_test_compare(const char *function, int gen,
 }
 
 
-/* Check that we can recreate all the existing programs using the assembler */
+/* Compare the emitted kernels with the reference encodings. */
 int main(int argc, char **argv)
 {
 	brw_test_gen4();
@@ -56,5 +60,10 @@ int main(int argc, char **argv)
 	brw_test_gen6();
 	brw_test_gen7();
 
-	return 0;
+	if (mismatches) {
+		fprintf(stderr, "%u shader comparisons differ\n", mismatches);
+		return EXIT_FAILURE;
+	}
+
+	return EXIT_SUCCESS;
 }
