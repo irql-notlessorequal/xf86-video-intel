@@ -829,7 +829,7 @@ int intel_get_master(struct intel_device *dev)
 	assert(dev && dev->fd != -1);
 
 	ret = 0;
-	if (dev->master_count++ == 0) {
+	if (dev->master_count == 0) {
 		int retry = 2000;
 
 		assert(!hosted());
@@ -840,6 +840,9 @@ int intel_get_master(struct intel_device *dev)
 			usleep(1000);
 		} while (--retry);
 	}
+
+	if (ret == 0)
+		dev->master_count++;
 
 	return ret;
 }
