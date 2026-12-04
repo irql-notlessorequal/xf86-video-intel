@@ -697,6 +697,7 @@ static Bool sna_pre_init(ScrnInfoPtr scrn, int probe)
 
 cleanup:
 	scrn->driverPrivate = (void *)((uintptr_t)sna->info | (sna->flags & SNA_IS_SLAVED) | 2);
+	sna_mode_fini(sna);
 	if (sna->dev)
 		intel_put_device(sna->dev);
 	free(sna);

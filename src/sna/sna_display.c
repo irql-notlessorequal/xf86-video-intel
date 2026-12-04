@@ -8120,6 +8120,7 @@ sna_mode_close(struct sna *sna)
 void
 sna_mode_fini(struct sna *sna)
 {
+	free(sna->mode.shadow_events);
 	free(sna->mode.encoders);
 }
 
