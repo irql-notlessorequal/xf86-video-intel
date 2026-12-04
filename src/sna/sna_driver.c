@@ -282,7 +282,8 @@ static Bool sna_create_screen_resources(ScreenPtr screen)
 			sna_copy_fbcon(sna);
 
 		sna_set_desired_mode(sna);
-	}
+	} else
+		sna->scrn->vtSema = FALSE;
 
 	return TRUE;
 }

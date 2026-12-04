@@ -1127,11 +1127,15 @@ static Bool I830EnterVT(VT_FUNC_ARGS_DECL)
 		xf86DrvMsg(scrn->scrnIndex, X_WARNING,
 			   "drmSetMaster failed: %s\n",
 			   strerror(errno));
+		scrn->vtSema = FALSE;
 		return FALSE;
 	}
 
-	if (!xf86SetDesiredModes(scrn))
+	if (!xf86SetDesiredModes(scrn)) {
+		intel_put_master(intel->dev);
+		scrn->vtSema = FALSE;
 		return FALSE;
+	}
 
 	intel_mode_disable_unused_functions(scrn);
 	return TRUE;
