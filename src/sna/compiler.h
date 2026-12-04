@@ -39,7 +39,11 @@
  * The only way to get it to behave is to force it.
  */
 #define force_inline __attribute__((always_inline)) inline
+#ifdef __i386__
 #define fastcall __attribute__((regparm(3)))
+#else
+#define fastcall
+#endif
 #define must_check __attribute__((warn_unused_result))
 #define constant __attribute__((const))
 #define pure __attribute__((pure))
