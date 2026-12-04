@@ -220,15 +220,16 @@ void sna_threads_wait(void)
 	assert(pthread_self() == threads[0].thread);
 
 	for (n = 1; n < max_threads; n++) {
-		if (threads[n].func != NULL) {
-			pthread_mutex_lock(&threads[n].mutex);
-			while (threads[n].func)
-				pthread_cond_wait(&threads[n].cond, &threads[n].mutex);
-			pthread_mutex_unlock(&threads[n].mutex);
-		}
+		void *arg;
 
-		if (threads[n].arg != NULL) {
-			DBG(("%s: thread[%d] died from signal %d\n", __func__, n, (int)(intptr_t)threads[n].arg));
+		pthread_mutex_lock(&threads[n].mutex);
+		while (threads[n].func)
+			pthread_cond_wait(&threads[n].cond, &threads[n].mutex);
+		arg = threads[n].arg;
+		pthread_mutex_unlock(&threads[n].mutex);
+
+		if (arg != NULL) {
+			DBG(("%s: thread[%d] died from signal %d\n", __func__, n, (int)(intptr_t)arg));
 			sna_threads_kill();
 			return;
 		}
