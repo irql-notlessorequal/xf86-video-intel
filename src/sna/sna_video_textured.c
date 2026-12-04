@@ -186,7 +186,7 @@ sna_video_textured_put_image(ddPutImage_ARGS)
 	xf86CrtcPtr crtc;
 	int16_t dx, dy;
 	bool flush = false;
-	bool ret;
+	int ret = Success;
 
 	if (wedged(sna))
 		return BadAlloc;
@@ -196,7 +196,7 @@ sna_video_textured_put_image(ddPutImage_ARGS)
 	ValidateGC(draw, gc);
 	RegionIntersect(&clip, &clip, gc->pCompositeClip);
 	if (!RegionNotEmpty(&clip))
-		return Success;
+		goto out;
 
 	DBG(("%s: src=(%d, %d),(%d, %d), dst=(%d, %d),(%d, %d), id=%d, sizep=%dx%d, sync?=%d\n",
 	     __FUNCTION__,
@@ -215,7 +215,7 @@ sna_video_textured_put_image(ddPutImage_ARGS)
 				   src_x, src_y, drw_x + draw->x, drw_y + draw->y,
 				   src_w, src_h, drw_w, drw_h,
 				   &clip))
-		return Success;
+		goto out;
 
 	if (get_drawable_deltas(draw, pixmap, &dx, &dy))
 		RegionTranslate(&clip, dx, dy);
@@ -227,7 +227,7 @@ sna_video_textured_put_image(ddPutImage_ARGS)
 	if (!sna_pixmap_move_area_to_gpu(pixmap, &clip.extents, flags)) {
 		DBG(("%s: attempting to render to a non-GPU pixmap\n",
 		     __FUNCTION__));
-		return BadAlloc;
+		goto bad_alloc;
 	}
 
 	sna_video_frame_set_rotation(video, &frame, RR_Rotate_0);
@@ -239,14 +239,14 @@ sna_video_textured_put_image(ddPutImage_ARGS)
 		frame.bo = kgem_create_for_name(&sna->kgem, *(uint32_t*)buf);
 		if (frame.bo == NULL) {
 			DBG(("%s: failed to open bo\n", __FUNCTION__));
-			return BadAlloc;
+			goto bad_alloc;
 		}
 
 		if (kgem_bo_size(frame.bo) < frame.size) {
 			DBG(("%s: bo size=%d, expected=%d\n",
 			     __FUNCTION__, kgem_bo_size(frame.bo), frame.size));
 			kgem_bo_destroy(&sna->kgem, frame.bo);
-			return BadAlloc;
+			goto bad_alloc;
 		}
 
 		frame.image.x1 = 0;
@@ -257,7 +257,7 @@ sna_video_textured_put_image(ddPutImage_ARGS)
 		if (!sna_video_copy_data(video, &frame, buf)) {
 			DBG(("%s: failed to copy frame\n", __FUNCTION__));
 			kgem_bo_destroy(&sna->kgem, frame.bo);
-			return BadAlloc;
+			goto bad_alloc;
 		}
 	}
 
@@ -268,7 +268,6 @@ sna_video_textured_put_image(ddPutImage_ARGS)
 					      &clip.extents);
 	}
 
-	ret = Success;
 	if (!sna->render.video(sna, video, &frame, &clip, pixmap)) {
 		DBG(("%s: failed to render video\n", __FUNCTION__));
 		ret = BadAlloc;
@@ -283,8 +282,12 @@ sna_video_textured_put_image(ddPutImage_ARGS)
 	if (flush || sync)
 		kgem_submit(&sna->kgem);
 
-	RegionUninit(&clip);
+	goto out;
 
+bad_alloc:
+	ret = BadAlloc;
+out:
+	RegionUninit(&clip);
 	return ret;
 }
 
