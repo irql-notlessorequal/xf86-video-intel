@@ -23,6 +23,7 @@
 ACLOCAL_AMFLAGS = -I m4
 
 SUBDIRS = man libobj xvmc src tools
+EXTRA_DIST = README.md
 
 MAINTAINERCLEANFILES = ChangeLog INSTALL
 
