@@ -646,13 +646,24 @@ sna_present_check_flip(RRCrtcPtr crtc,
 		return FALSE;
 	}
 
-	if (!sync_flip &&
-		pixmap->usage_hint == SNA_PIXMAP_USAGE_DRI3_IMPORT) {
-		DBG(("%s: cannot flip DRI3 imports asynchronously\n", __FUNCTION__));
+	if (pixmap->usage_hint == SNA_PIXMAP_USAGE_DRI3_IMPORT) {
+		/* TearFree suppresses async flips, so Present can offer an
+		 * async request as a sync flip. Keep linear imports on the
+		 * copy path to avoid pacing their completion at vblank.
+		 */
+		if (sna->flags & SNA_TEAR_FREE) {
+			DBG(("%s: use Present copies for DRI3 imports with TearFree\n",
+			     __FUNCTION__));
+			return FALSE;
+		}
+
+		if (!sync_flip) {
+			DBG(("%s: cannot flip DRI3 imports asynchronously\n", __FUNCTION__));
 #ifdef SNA_HAS_CHECK_FLIP2
-		sna_present_mark_reason(reason, PRESENT_FLIP_REASON_BUFFER_FORMAT);
+			sna_present_mark_reason(reason, PRESENT_FLIP_REASON_BUFFER_FORMAT);
 #endif
-		return FALSE;
+			return FALSE;
+		}
 	}
 
 	if (flip->cpu_bo && IS_STATIC_PTR(flip->ptr)) {
