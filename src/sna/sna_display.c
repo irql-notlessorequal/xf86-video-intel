@@ -2486,13 +2486,20 @@ static bool use_shadow(struct sna *sna, xf86CrtcPtr crtc)
 	return false;
 }
 
-static void set_shadow(struct sna *sna, RegionPtr region)
+void
+sna_mode_set_shadow(struct sna *sna, RegionPtr region)
 {
 	struct sna_pixmap *priv = sna_pixmap(sna->front);
+	RegionRec full = {
+		.extents = { 0, 0, sna->scrn->virtualX, sna->scrn->virtualY },
+	};
 
 	assert(priv->gpu_bo);
 	assert(sna->mode.shadow);
 	assert(sna->mode.shadow->active_scanout);
+
+	if (region == NULL)
+		region = &full;
 
 	DBG(("%s: waiting for region %dx[(%d, %d), (%d, %d)], front handle=%d, shadow handle=%d\n",
 	     __FUNCTION__,
@@ -2808,7 +2815,7 @@ out_shadow:
 				sna->mode.shadow = shadow;
 				sna->mode.shadow->active_scanout++;
 			}
-			set_shadow(sna, &region);
+			sna_mode_set_shadow(sna, &region);
 
 			sna_crtc_disable_override(sna, sna_crtc);
 		} else
@@ -9754,7 +9761,7 @@ fixup_flip:
 		if (sna->mode.flip_active) {
 			assert(old == sna->mode.shadow);
 			assert(old->refcnt >= 1);
-			set_shadow(sna, region);
+			sna_mode_set_shadow(sna, region);
 		}
 	} else
 		kgem_submit(&sna->kgem);
