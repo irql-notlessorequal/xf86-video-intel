@@ -167,6 +167,18 @@ static void gen7_ps_nomask_projective(void)
 	compare(ps_kernel_nomask_projective);
 }
 
+/* SIMD16 interpolation, sampler read, RGBA opacity and render write. */
+static const uint32_t ps_kernel_opacity[][4] = {
+	{ 0x0080005a, 0x2e2077bd, 0x000000c0, 0x008d0040 },
+	{ 0x0080005a, 0x2e6077bd, 0x000000d0, 0x008d0040 },
+	{ 0x02800031, 0x21801fa9, 0x008d0e20, 0x08840001 },
+	{ 0x00800041, 0x2e2077bd, 0x008d0180, 0x0000010c },
+	{ 0x00800041, 0x2e6077bd, 0x008d01c0, 0x0000010c },
+	{ 0x00800041, 0x2ea077bd, 0x008d0200, 0x0000010c },
+	{ 0x00800041, 0x2ee077bd, 0x008d0240, 0x0000010c },
+	{ 0x05800031, 0x20001fa8, 0x008d0e20, 0x90031000 },
+};
+
 static void gen7_ps_opacity(void)
 {
 	uint32_t store[1024];
@@ -175,7 +187,7 @@ static void gen7_ps_opacity(void)
 	brw_compile_init(&p, GEN, store);
 	brw_wm_kernel__affine_opacity(&p, 16);
 
-	compare(ps_kernel_nomask_affine);
+	compare(ps_kernel_opacity);
 }
 
 void brw_test_gen7(void)

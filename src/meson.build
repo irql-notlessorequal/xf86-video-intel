@@ -53,9 +53,12 @@ endif
 default_dri = get_option('default-dri')
 config.set('DEFAULT_DRI_LEVEL', default_dri)
 
-present = dependency('presentproto', required : false)
-has_present = (present.found() and
-	       cc.has_header('present.h', dependencies : xorg))
+has_present = false
+if get_option('present')
+  present = dependency('presentproto', required : false)
+  has_present = (present.found() and
+		 cc.has_header('present.h', dependencies : xorg))
+endif
 if has_present
   config.set('HAVE_PRESENT', 1)
 endif

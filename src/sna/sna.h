@@ -370,13 +370,13 @@ struct sna {
 	} cursor;
 
 	struct sna_dri2 {
-		bool available : 1;
-		bool enable : 1;
-		bool open : 1;
+		bool available;
+		bool enable;
+		bool open;
 
 #if HAVE_DRI2
-		void *flip_pending;
 		unsigned client_count;
+		void *flip_pending;
 #endif
 	} dri2;
 
@@ -396,6 +396,7 @@ struct sna {
 		bool available;
 		bool open;
 #if HAVE_PRESENT
+		bool flipped; /* a Present flip is on screen */
 		struct list vblank_queue;
 		uint64_t unflip;
 		void *freed_info;
@@ -476,6 +477,7 @@ extern void sna_mode_enable(struct sna *sna);
 extern void sna_mode_reset(struct sna *sna);
 extern int sna_mode_wakeup(struct sna *sna);
 extern void sna_mode_redisplay(struct sna *sna);
+extern void sna_mode_set_shadow(struct sna *sna, RegionPtr region);
 extern void sna_shadow_set_crtc(struct sna *sna, xf86CrtcPtr crtc, struct kgem_bo *bo);
 extern void sna_shadow_steal_crtcs(struct sna *sna, struct list *list);
 extern void sna_shadow_unsteal_crtcs(struct sna *sna, struct list *list);
@@ -609,6 +611,7 @@ static inline uint64_t swap_ust(const struct ust_msc *swap)
 #if HAVE_DRI2
 bool sna_dri2_open(struct sna *sna, ScreenPtr pScreen);
 void sna_dri2_page_flip_handler(struct sna *sna, struct drm_event_vblank *event);
+struct sna *sna_dri2_vblank_sna(const struct drm_event_vblank *event);
 void sna_dri2_vblank_handler(struct drm_event_vblank *event);
 void sna_dri2_pixmap_update_bo(struct sna *sna, PixmapPtr pixmap, struct kgem_bo *bo);
 void sna_dri2_decouple_window(WindowPtr win);
@@ -617,6 +620,7 @@ void sna_dri2_close(struct sna *sna, ScreenPtr pScreen);
 #else
 static inline bool sna_dri2_open(struct sna *sna, ScreenPtr pScreen) { return false; }
 static inline void sna_dri2_page_flip_handler(struct sna *sna, struct drm_event_vblank *event) { }
+static inline struct sna *sna_dri2_vblank_sna(const struct drm_event_vblank *event) { return NULL; }
 static inline void sna_dri2_vblank_handler(struct drm_event_vblank *event) { }
 static inline void sna_dri2_pixmap_update_bo(struct sna *sna, PixmapPtr pixmap, struct kgem_bo *bo) { }
 static inline void sna_dri2_decouple_window(WindowPtr win) { }

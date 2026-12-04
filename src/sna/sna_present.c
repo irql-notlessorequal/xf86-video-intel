@@ -32,6 +32,7 @@
 #include <xf86drm.h>
 
 #include "sna.h"
+#include <present.h>
 #include "sna_present.h"
 
 #if PRESENT_SCREEN_INFO_VERSION >= 1
@@ -605,7 +606,6 @@ sna_present_check_flip(RRCrtcPtr crtc,
 {
 	struct sna *sna = to_sna_from_pixmap(pixmap);
 	struct sna_pixmap *flip;
-	Bool can_async_flip = (sna->flags & SNA_HAS_ASYNC_FLIP);
 
 	DBG(("%s(crtc=%d, pixmap=%ld, sync_flip=%d)\n",
 	     __FUNCTION__,
@@ -629,7 +629,7 @@ sna_present_check_flip(RRCrtcPtr crtc,
 			return FALSE;
 		}
 	} else {
-		if (!can_async_flip) {
+		if ((sna->flags & SNA_HAS_ASYNC_FLIP) == 0) {
 			DBG(("%s: async flips not suported\n", __FUNCTION__));
 			return FALSE;
 		}
@@ -646,13 +646,24 @@ sna_present_check_flip(RRCrtcPtr crtc,
 		return FALSE;
 	}
 
-	if (can_async_flip &&
-		pixmap->usage_hint == SNA_PIXMAP_USAGE_DRI3_IMPORT) {
-		DBG(("%s: cannot flip DRI3 imports asynchronously\n", __FUNCTION__));
+	if (pixmap->usage_hint == SNA_PIXMAP_USAGE_DRI3_IMPORT) {
+		/* TearFree suppresses async flips, so Present can offer an
+		 * async request as a sync flip. Keep linear imports on the
+		 * copy path to avoid pacing their completion at vblank.
+		 */
+		if (sna->flags & SNA_TEAR_FREE) {
+			DBG(("%s: use Present copies for DRI3 imports with TearFree\n",
+			     __FUNCTION__));
+			return FALSE;
+		}
+
+		if (!sync_flip) {
+			DBG(("%s: cannot flip DRI3 imports asynchronously\n", __FUNCTION__));
 #ifdef SNA_HAS_CHECK_FLIP2
-		sna_present_mark_reason(reason, PRESENT_FLIP_REASON_BUFFER_FORMAT);
+			sna_present_mark_reason(reason, PRESENT_FLIP_REASON_BUFFER_FORMAT);
 #endif
-		return FALSE;
+			return FALSE;
+		}
 	}
 
 	if (flip->cpu_bo && IS_STATIC_PTR(flip->ptr)) {
@@ -861,6 +872,17 @@ get_flip_bo(PixmapPtr pixmap)
 	return priv->gpu_bo;
 }
 
+static void
+present_restore_tear_free(struct sna *sna)
+{
+	sna->present.flipped = false;
+	if (sna->flags & SNA_TEAR_FREE) {
+		DBG(("%s: %s TearFree after Present flips\n",
+		     __FUNCTION__, sna->mode.shadow_damage != NULL ? "enabling" : "disabling"));
+		sna->mode.shadow_enabled = sna->mode.shadow_damage != NULL;
+	}
+}
+
 static Bool
 sna_present_flip(RRCrtcPtr crtc,
 		 uint64_t event_id,
@@ -901,19 +923,26 @@ sna_present_flip(RRCrtcPtr crtc,
 		while (poll(&pfd, 1, 0) == 1)
 			sna_mode_wakeup(sna);
 		if (sna->mode.flip_active)
-			return FALSE;
+			goto fail;
 	}
 
 	bo = get_flip_bo(pixmap);
 	if (bo == NULL) {
 		DBG(("%s: flip invalid bo\n", __FUNCTION__));
-		return FALSE;
+		goto fail;
 	}
 
-	if (sync_flip)
-		return flip(sna, crtc, event_id, target_msc, bo);
-	else
-		return flip__async(sna, crtc, event_id, target_msc, bo);
+	if (sync_flip ? flip(sna, crtc, event_id, target_msc, bo) :
+	                flip__async(sna, crtc, event_id, target_msc, bo)) {
+		sna->present.flipped = true;
+		return TRUE;
+	}
+
+fail:
+	/* the server only unflips a window it flipped, so restore TearFree here */
+	if (!sna->present.flipped)
+		present_restore_tear_free(sna);
+	return FALSE;
 }
 
 static void
@@ -921,6 +950,7 @@ sna_present_unflip(ScreenPtr screen, uint64_t event_id)
 {
 	struct sna *sna = to_sna_from_screen(screen);
 	struct kgem_bo *bo;
+	bool needs_flip;
 
 	DBG(("%s(event=%lld)\n", __FUNCTION__, (long long)event_id));
 	if (sna->mode.front_active == 0 || sna->mode.rr_active) {
@@ -934,6 +964,7 @@ notify:
 		     -1,
 		     swap->tv_sec, swap->tv_usec, (long long)swap->msc,
 		     (long long)event_id));
+		present_restore_tear_free(sna);
 		present_event_notify(event_id, swap_ust(swap), swap->msc);
 		return;
 	}
@@ -946,17 +977,18 @@ notify:
 	}
 
 	bo = get_flip_bo(screen->GetScreenPixmap(screen));
+	needs_flip = sna_needs_page_flip(sna, bo);
+	assert(!needs_flip || !sna->mode.shadow_enabled);
+	present_restore_tear_free(sna);
 
-	/* Are we unflipping after a failure that left our ScreenP in place? */
-	if (!sna_needs_page_flip(sna, bo))
+	/* The restored front can be on scanout as soon as the unflip is
+	 * submitted. Redirect writes before handing it back to KMS.
+	 */
+	if (bo && sna->mode.shadow_enabled && sna->mode.shadow)
+		sna_mode_set_shadow(sna, NULL);
+
+	if (!needs_flip)
 		goto notify;
-
-	assert(!sna->mode.shadow_enabled);
-	if (sna->flags & SNA_TEAR_FREE) {
-		DBG(("%s: %s TearFree after Present flips\n",
-		     __FUNCTION__, sna->mode.shadow_damage != NULL ? "enabling" : "disabling"));
-		sna->mode.shadow_enabled = sna->mode.shadow_damage != NULL;
-	}
 
 	if (bo == NULL) {
 reset_mode:

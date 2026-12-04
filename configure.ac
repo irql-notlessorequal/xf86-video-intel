@@ -860,7 +860,7 @@ AC_OUTPUT
 
 echo ""
 echo ""
-cat $srcdir/README
+cat "$srcdir/README.md"
 
 accel_msg=""
 if test "x$SNA" != "xno"; then

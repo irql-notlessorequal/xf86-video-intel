@@ -24,7 +24,6 @@
 
 #include <xf86.h>
 #include <xf86Crtc.h>
-#include <present.h>
 #include "intel_list.h"
 
 struct sna_present_event

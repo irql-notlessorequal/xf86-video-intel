@@ -622,16 +622,16 @@ redisplay_dirty(ScreenPtr screen, PixmapDirtyUpdatePtr dirty)
 	ScrnInfoPtr scrn = xf86ScreenToScrn(screen);
 	intel_screen_private *intel = intel_get_screen_private(scrn);
 	RegionRec pixregion;
-	int was_blocked;
+	bool empty;
 
 	PixmapRegionInit(&pixregion, PixmapDirtyPrimary(dirty));
 	RegionTranslate(&pixregion, dirty->x, dirty->y);
 	RegionIntersect(&pixregion, &pixregion, DamageRegion(dirty->damage));
 	RegionTranslate(&pixregion, -dirty->x, -dirty->y);
-	was_blocked = RegionNil(&pixregion);
+	empty = RegionNil(&pixregion);
 	DamageRegionAppend(&PixmapDirtyDst(dirty)->drawable, &pixregion);
 	RegionUninit(&pixregion);
-	if (was_blocked)
+	if (empty)
 		return;
 
 	PixmapRegionInit(&pixregion, PixmapDirtyPrimary(dirty));
@@ -641,10 +641,18 @@ redisplay_dirty(ScreenPtr screen, PixmapDirtyUpdatePtr dirty)
         intel_flush(intel);
 	if (!intel->has_prime_vmap_flush) {
 		drm_intel_bo *bo = intel_uxa_get_pixmap_bo(PixmapDirtyPrimary(dirty));
-		was_blocked = xf86BlockSIGIO();
+#if HAVE_NOTIFY_FD
+		input_lock();
+#else
+		int was_blocked = xf86BlockSIGIO();
+#endif
 		drm_intel_bo_map(bo, FALSE);
 		drm_intel_bo_unmap(bo);
+#if HAVE_NOTIFY_FD
+		input_unlock();
+#else
 		xf86UnblockSIGIO(was_blocked);
+#endif
 	}
 
 	DamageRegionProcessPending(&PixmapDirtyDst(dirty)->drawable);

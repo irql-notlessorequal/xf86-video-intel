@@ -391,7 +391,7 @@ trapezoids_fallback(struct sna *sna,
 
 				y = bounds.y1;
 				dy = (height + num_threads - 1) / num_threads;
-				num_threads -= (num_threads-1) * dy >= bounds.y2 - bounds.y1;
+				num_threads = (bounds.y2 - bounds.y1 + dy - 1) / dy;
 
 				if (sigtrap_get() == 0) {
 					for (n = 1; n < num_threads; n++) {

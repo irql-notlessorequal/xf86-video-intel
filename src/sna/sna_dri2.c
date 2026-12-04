@@ -2579,6 +2579,13 @@ static bool sna_dri2_blit_complete(struct sna_dri2_event *info)
 	return true;
 }
 
+struct sna *sna_dri2_vblank_sna(const struct drm_event_vblank *event)
+{
+	const struct sna_dri2_event *info = (void *)(uintptr_t)event->user_data;
+
+	return info->sna;
+}
+
 void sna_dri2_vblank_handler(struct drm_event_vblank *event)
 {
 	struct sna_dri2_event *info = (void *)(uintptr_t)event->user_data;

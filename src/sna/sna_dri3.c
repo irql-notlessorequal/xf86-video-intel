@@ -33,6 +33,7 @@
 #include <xf86drm.h>
 
 #include "sna.h"
+#include "intel_dri3.h"
 
 #include <xf86.h>
 #include <dri3.h>
@@ -369,67 +370,22 @@ static int sna_dri3_fd_from_pixmap(ScreenPtr screen,
 }
 
 #if DRI3_SCREEN_INFO_VERSION >= 2
-static int sna_dri3_get_formats(ScreenPtr screen,
-								CARD32 *num_formats,
-								CARD32 **formats)
+static int
+sna_dri3_get_formats(ScreenPtr screen,
+					 CARD32 *num_formats, CARD32 **formats)
 {
 	struct sna *sna = to_sna_from_screen(screen);
-	if (!sna)
-		goto bail;
 
-	const struct intel_device_info* info = sna->info;
-	if (!info->formats)
-		goto bail;
-
-	*num_formats = info->formats;
-	*formats = calloc(info->formats, sizeof(CARD32));
-	if (!*formats)
-		goto bail;
-
-	for (size_t index = 0; index < info->formats; index++)
-		(*formats)[index] = info->format_info[index].format;
-
-	return TRUE;
-bail:
-    *num_formats = 0;
-    return TRUE;
+	return intel_dri3_list_formats(sna ? sna->info : NULL, num_formats, formats);
 }
 
-static int sna_dri3_get_modifiers(ScreenPtr screen,
-								  uint32_t format,
-								  uint32_t *num_modifiers,
-								  uint64_t **modifiers)
+static int
+sna_dri3_get_modifiers(ScreenPtr screen, uint32_t format,
+		       		   uint32_t *num_modifiers, uint64_t **modifiers)
 {
-	size_t count = 0;
 	struct sna *sna = to_sna_from_screen(screen);
-	if (!sna)
-		goto fail;
 
-	const struct intel_device_info* info = sna->info;
-	if (!info->formats)
-		goto fail;
-
-	const struct intel_format_info* format_info = get_format(info, format);
-	if (!format_info)
-		goto fail;
-	
-	/* Count the amount of modifiers available. */
-	while (format_info->modifiers[count] != INVALID_MOD)
-		count++;
-
-	*num_modifiers = count;
-	*modifiers = malloc(count * sizeof(uint64_t));
-	if (!*modifiers)
-		goto bail;
-
-	memcpy(*modifiers, format_info->modifiers, count * sizeof(uint64_t));
-	return TRUE;
-bail:
-    *num_modifiers = 0;
-    return TRUE;
-fail:
-	*num_modifiers = 0;
-	return FALSE;
+	return intel_dri3_list_modifiers(sna ? sna->info : NULL, format, num_modifiers, modifiers);
 }
 
 static int sna_dri3_get_drawable_modifiers(DrawablePtr drawable,

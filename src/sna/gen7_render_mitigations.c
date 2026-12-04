@@ -26,7 +26,6 @@
 #if defined (__linux__)
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 #endif
 
 #include "gen7_render_mitigations.h"
@@ -34,39 +33,24 @@
 bool query_mitigations_active(void)
 {
 #if defined (__linux__)
+	/* Allow room for the line ending and terminating null byte. */
+	char value[sizeof("auto,noresiduals\n")];
 	FILE *file;
-	
-	file = fopen("/sys/module/i915/parameters/mitigations", "r");
-	if (file)
-	{
-		bool are_mitigations_inactive;
-	
-		size_t len = 0;
-		char *line = NULL;
-		while (getline(&line, &len, file) != -1)
-		{
-			if (strcmp(line, "off") == 0)
-			{
-				are_mitigations_inactive = true;
-				break;
-			}
+	bool active = true;
 
-			if (strcmp(line, "noresiduals") == 0)
-			{
-				are_mitigations_inactive = true;
-				break;
-			}
-		}
-	
-		free(line);
-		fclose(file);
-	
-		return !are_mitigations_inactive;
-	}
-	else
-	{
+	file = fopen("/sys/module/i915/parameters/mitigations", "r");
+	if (file == NULL)
 		return true;
+
+	if (fgets(value, sizeof(value), file)) {
+		if (strcmp(value, "off\n") == 0 ||
+		    strcmp(value, "auto,!residuals\n") == 0 ||
+		    strcmp(value, "auto,noresiduals\n") == 0)
+			active = false;
 	}
+	fclose(file);
+
+	return active;
 #else
 	return true;
 #endif
