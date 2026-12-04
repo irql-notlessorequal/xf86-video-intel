@@ -950,6 +950,7 @@ sna_present_unflip(ScreenPtr screen, uint64_t event_id)
 {
 	struct sna *sna = to_sna_from_screen(screen);
 	struct kgem_bo *bo;
+	bool needs_flip;
 
 	DBG(("%s(event=%lld)\n", __FUNCTION__, (long long)event_id));
 	if (sna->mode.front_active == 0 || sna->mode.rr_active) {
@@ -976,13 +977,18 @@ notify:
 	}
 
 	bo = get_flip_bo(screen->GetScreenPixmap(screen));
-
-	/* Are we unflipping after a failure that left our ScreenP in place? */
-	if (!sna_needs_page_flip(sna, bo))
-		goto notify;
-
-	assert(!sna->mode.shadow_enabled);
+	needs_flip = sna_needs_page_flip(sna, bo);
+	assert(!needs_flip || !sna->mode.shadow_enabled);
 	present_restore_tear_free(sna);
+
+	/* The restored front can be on scanout as soon as the unflip is
+	 * submitted. Redirect writes before handing it back to KMS.
+	 */
+	if (bo && sna->mode.shadow_enabled && sna->mode.shadow)
+		sna_mode_set_shadow(sna, NULL);
+
+	if (!needs_flip)
+		goto notify;
 
 	if (bo == NULL) {
 reset_mode:
