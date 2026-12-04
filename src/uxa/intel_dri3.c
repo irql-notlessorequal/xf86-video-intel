@@ -29,6 +29,7 @@
 #include "fb.h"
 
 #include "intel.h"
+#include "intel_dri3.h"
 #if USE_UXA
 #include "intel_uxa.h"
 #endif
@@ -131,69 +132,24 @@ static int intel_dri3_fd_from_pixmap(ScreenPtr screen,
 }
 
 #if DRI3_SCREEN_INFO_VERSION >= 2
-static int intel_dri3_get_formats(ScreenPtr screen,
-                                  CARD32 *num_formats,
-                                  CARD32 **formats)
+static int
+intel_dri3_get_formats(ScreenPtr screen,
+					   CARD32 *num_formats, CARD32 **formats)
 {
-    ScrnInfoPtr scrn = xf86ScreenToScrn(screen);
-    intel_screen_private *intel = intel_get_screen_private(scrn);
-    if (!intel)
-        goto bail;
+	ScrnInfoPtr scrn = xf86ScreenToScrn(screen);
+	intel_screen_private *intel = intel_get_screen_private(scrn);
 
-    const struct intel_device_info *info = intel->info;
-    if (!info->formats)
-        goto bail;
-
-    *num_formats = info->formats;
-    *formats = calloc(info->formats, sizeof(CARD32));
-    if (!*formats)
-        goto bail;
-
-    for (size_t index = 0; index < info->formats; index++)
-        (*formats)[index] = info->format_info[index].format;
-
-    return TRUE;
-bail:
-    *num_formats = 0;
-    return TRUE;
+	return intel_dri3_list_formats(intel ? intel->info : NULL, num_formats, formats);
 }
 
-static int intel_dri3_get_modifiers(ScreenPtr screen,
-                                    uint32_t format,
-                                    uint32_t *num_modifiers,
-                                    uint64_t **modifiers)
+static int
+intel_dri3_get_modifiers(ScreenPtr screen, uint32_t format,
+		       			 uint32_t *num_modifiers, uint64_t **modifiers)
 {
-    size_t count = 0;
-    ScrnInfoPtr scrn = xf86ScreenToScrn(screen);
-    intel_screen_private *intel = intel_get_screen_private(scrn);
-    if (!intel)
-        goto fail;
+	ScrnInfoPtr scrn = xf86ScreenToScrn(screen);
+	intel_screen_private *intel = intel_get_screen_private(scrn);
 
-    const struct intel_device_info *info = intel->info;
-    if (!info->formats)
-        goto fail;
-
-    const struct intel_format_info* format_info = get_format(info, format);
-    if (!format_info)
-        goto fail;
-
-    /* Count the amount of modifiers available. */
-    while (format_info->modifiers[count] != INVALID_MOD)
-        count++;
-
-    *num_modifiers = count;
-    *modifiers = malloc(count * sizeof(uint64_t));
-    if (!*modifiers)
-        goto bail;
-
-    memcpy(*modifiers, format_info->modifiers, count * sizeof(uint64_t));
-    return TRUE;
-bail:
-    *num_modifiers = 0;
-    return TRUE;
-fail:
-	*num_modifiers = 0;
-	return FALSE;
+	return intel_dri3_list_modifiers(intel ? intel->info : NULL, format, num_modifiers, modifiers);
 }
 
 static int intel_dri3_get_drawable_modifiers(DrawablePtr drawable,
