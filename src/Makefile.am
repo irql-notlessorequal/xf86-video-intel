@@ -65,6 +65,7 @@ intel_drv_la_SOURCES = \
 	intel_options.h \
 	intel_device.c \
 	intel_driver.h \
+	intel_dri3.h \
 	intel_options.c \
 	intel_module.c \
 	compat-api.h \
