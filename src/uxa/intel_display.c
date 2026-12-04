@@ -334,7 +334,7 @@ intel_crtc_apply(xf86CrtcPtr crtc)
 
 		intel_output = output->driver_private;
 		if (!intel_output->mode_output)
-			return FALSE;
+			goto done;
 
 		output_ids[output_count] =
 			intel_output->mode_output->connector_id;
