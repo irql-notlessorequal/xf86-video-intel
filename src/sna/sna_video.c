@@ -749,10 +749,11 @@ sna_video_copy_data(struct sna_video *video,
 			}
 
 			if (w*2 == frame->pitch[0]) {
-				buf += (2U*y * frame->width) + (x << 1);
+				const uint8_t *src = buf + (2U*y * frame->width) + (x << 1);
+
 				if (frame->bo) {
 					if (!kgem_bo_write(&video->sna->kgem, frame->bo,
-							   buf, 2U*h*frame->width))
+							   src, 2U*h*frame->width))
 						goto use_gtt;
 				} else {
 					frame->bo = kgem_create_buffer(&video->sna->kgem, frame->size,
@@ -761,7 +762,7 @@ sna_video_copy_data(struct sna_video *video,
 					if (frame->bo == NULL)
 						return false;
 
-					memcpy(dst, buf, 2U*h*frame->width);
+					memcpy(dst, src, 2U*h*frame->width);
 				}
 				return true;
 			}
