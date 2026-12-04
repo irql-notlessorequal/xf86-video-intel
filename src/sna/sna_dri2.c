@@ -1772,10 +1772,11 @@ static bool add_event_to_client(struct sna_dri2_event *info, struct sna *sna, Cl
 	struct sna_client *priv = sna_client(client);
 
 	if (priv->events.next == NULL) {
-		if (sna->dri2.client_count++ == 0 &&
+		if (sna->dri2.client_count == 0 &&
 		    !AddCallback(&ClientStateCallback, sna_dri2_client_gone, sna))
 			return false;
 
+		sna->dri2.client_count++;
 		list_init(&priv->events);
 	}
 
