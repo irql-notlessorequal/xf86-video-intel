@@ -32,6 +32,7 @@
 #include <xf86drm.h>
 
 #include "sna.h"
+#include <present.h>
 #include "sna_present.h"
 
 #if PRESENT_SCREEN_INFO_VERSION >= 1
