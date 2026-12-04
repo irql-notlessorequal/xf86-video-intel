@@ -154,18 +154,31 @@ void sna_threads_init(void)
 	if (threads == NULL)
 		goto bail;
 
+	threads[0].thread = pthread_self();
 	for (n = 1; n < max_threads; n++) {
-		pthread_mutex_init(&threads[n].mutex, NULL);
-		pthread_cond_init(&threads[n].cond, NULL);
+		if (pthread_mutex_init(&threads[n].mutex, NULL))
+			break;
+		if (pthread_cond_init(&threads[n].cond, NULL)) {
+			pthread_mutex_destroy(&threads[n].mutex);
+			break;
+		}
 
 		threads[n].func = NULL;
 		threads[n].arg = NULL;
 		if (pthread_create(&threads[n].thread, NULL,
-				   __run__, &threads[n]))
-			goto bail;
+				   __run__, &threads[n])) {
+			pthread_cond_destroy(&threads[n].cond);
+			pthread_mutex_destroy(&threads[n].mutex);
+			break;
+		}
 	}
 
-	threads[0].thread = pthread_self();
+	if (n == 1) {
+		free(threads);
+		threads = NULL;
+		goto bail;
+	}
+	max_threads = n;
 	return;
 
 bail:
