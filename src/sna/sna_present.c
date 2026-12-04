@@ -606,7 +606,6 @@ sna_present_check_flip(RRCrtcPtr crtc,
 {
 	struct sna *sna = to_sna_from_pixmap(pixmap);
 	struct sna_pixmap *flip;
-	Bool can_async_flip = (sna->flags & SNA_HAS_ASYNC_FLIP);
 
 	DBG(("%s(crtc=%d, pixmap=%ld, sync_flip=%d)\n",
 	     __FUNCTION__,
@@ -630,7 +629,7 @@ sna_present_check_flip(RRCrtcPtr crtc,
 			return FALSE;
 		}
 	} else {
-		if (!can_async_flip) {
+		if ((sna->flags & SNA_HAS_ASYNC_FLIP) == 0) {
 			DBG(("%s: async flips not suported\n", __FUNCTION__));
 			return FALSE;
 		}
@@ -647,7 +646,7 @@ sna_present_check_flip(RRCrtcPtr crtc,
 		return FALSE;
 	}
 
-	if (can_async_flip &&
+	if (!sync_flip &&
 		pixmap->usage_hint == SNA_PIXMAP_USAGE_DRI3_IMPORT) {
 		DBG(("%s: cannot flip DRI3 imports asynchronously\n", __FUNCTION__));
 #ifdef SNA_HAS_CHECK_FLIP2
