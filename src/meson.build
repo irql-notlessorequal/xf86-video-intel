@@ -2,6 +2,12 @@ xorg = dependency('xorg-server', required : true)
 libdrm = dependency('libdrm', required : true)
 pixman = dependency('pixman-1', required : true)
 
+if cc.has_function('drmGetRenderDeviceNameFromFd',
+                   prefix : '#include <xf86drm.h>',
+                   dependencies : libdrm)
+  config.set('HAVE_DRM_RENDER_NAME', 1)
+endif
+
 with_dri1 = get_option('dri1')
 if with_dri1
   dri1 = dependency('xf86driproto', required : true)

@@ -390,6 +390,11 @@ XORG_DRIVER_CHECK_EXT(DPMSExtension, xextproto)
 
 # Obtain compiler/linker options for the driver dependencies
 PKG_CHECK_MODULES(DRM, [libdrm >= 2.4.20]) # libdrm_intel is checked separately
+save_LIBS=$LIBS
+LIBS="$DRM_LIBS $LIBS"
+AC_CHECK_FUNC([drmGetRenderDeviceNameFromFd],
+	      [AC_DEFINE([HAVE_DRM_RENDER_NAME], 1, [Have drmGetRenderDeviceNameFromFd])])
+LIBS=$save_LIBS
 PKG_CHECK_MODULES(PCIACCESS, [pciaccess >= 0.10])
 
 AC_ARG_ENABLE(sna,
