@@ -464,7 +464,7 @@ sna_video_overlay_put_image(ddPutImage_ARGS)
 	xf86CrtcPtr crtc;
 	BoxRec dstBox;
 	RegionRec clip;
-	int ret;
+	int ret = BadAlloc;
 
 	DBG(("%s: src: (%d,%d)(%d,%d), dst: (%d,%d)(%d,%d), width %d, height %d\n",
 	     __FUNCTION__,
@@ -525,14 +525,14 @@ sna_video_overlay_put_image(ddPutImage_ARGS)
 		frame.bo = kgem_create_for_name(&sna->kgem, *(uint32_t*)buf);
 		if (frame.bo == NULL) {
 			DBG(("%s: failed to open bo\n", __FUNCTION__));
-			return BadAlloc;
+			goto out;
 		}
 
 		if (kgem_bo_size(frame.bo) < frame.size) {
 			DBG(("%s: bo size=%d, expected=%d\n",
 			     __FUNCTION__, kgem_bo_size(frame.bo), frame.size));
 			kgem_bo_destroy(&sna->kgem, frame.bo);
-			return BadAlloc;
+			goto out;
 		}
 
 		frame.image.x1 = 0;
@@ -543,12 +543,12 @@ sna_video_overlay_put_image(ddPutImage_ARGS)
 		frame.bo = sna_video_buffer(video, &frame);
 		if (frame.bo == NULL) {
 			DBG(("%s: failed to allocate video bo\n", __FUNCTION__));
-			return BadAlloc;
+			goto out;
 		}
 
 		if (!sna_video_copy_data(video, &frame, buf)) {
 			DBG(("%s: failed to copy video data\n", __FUNCTION__));
-			return BadAlloc;
+			goto out;
 		}
 	}
 
@@ -568,7 +568,7 @@ sna_video_overlay_put_image(ddPutImage_ARGS)
 	else
 		sna_video_buffer_fini(video);
 
-	return ret;
+	goto out;
 
 invisible:
 	/*
@@ -579,7 +579,10 @@ invisible:
 #else
 	sna_video_overlay_stop(port, draw);
 #endif
-	return Success;
+	ret = Success;
+out:
+	RegionUninit(&clip);
+	return ret;
 }
 
 static int

@@ -548,6 +548,7 @@ retry:
 		reg.data = NULL;
 		RegionIntersect(&reg, &reg, &clip);
 		if (RegionNil(&reg)) {
+			RegionUninit(&reg);
 off:
 			assert(index < ARRAY_SIZE(video->bo));
 			if (video->bo[index]) {
@@ -710,7 +711,8 @@ off:
 	sna_video_fill_colorkey(video, &clip);
 	sna_window_set_port((WindowPtr)draw, port);
 
-	return Success;
+	ret = Success;
+	goto out;
 
 err:
 #if XORG_XV_VERSION < 2
@@ -718,6 +720,8 @@ err:
 #else
 	(void)sna_video_sprite_stop(port, draw);
 #endif
+out:
+	RegionUninit(&clip);
 	return ret;
 }
 
