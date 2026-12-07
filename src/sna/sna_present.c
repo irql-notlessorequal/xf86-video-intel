@@ -558,8 +558,7 @@ sna_present_flush(WindowPtr window)
 }
 
 static bool
-check_flip__crtc(struct sna *sna,
-		 RRCrtcPtr crtc)
+check_flip__crtc(struct sna *sna, RRCrtcPtr crtc)
 {
 	if (!sna_crtc_is_on(crtc->devPrivate)) {
 		DBG(("%s: CRTC off\n", __FUNCTION__));
@@ -570,7 +569,7 @@ check_flip__crtc(struct sna *sna,
 
 	if (!sna->mode.front_active) {
 		DBG(("%s: DPMS off, no flips\n", __FUNCTION__));
-		return FALSE;
+		return false;
 	}
 
 	if (sna->mode.rr_active) {
