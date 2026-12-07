@@ -898,7 +898,7 @@ fake_flip(struct sna *sna,
 	return TRUE;
 }
 
-static Bool
+static force_inline Bool
 flip__async(struct sna *sna,
 	    RRCrtcPtr crtc,
 	    uint64_t event_id,
@@ -908,7 +908,7 @@ flip__async(struct sna *sna,
 	return do_flip(sna, crtc, event_id, target_msc, bo, true);
 }
 
-static Bool
+static force_inline Bool
 flip(struct sna *sna,
      RRCrtcPtr crtc,
      uint64_t event_id,
