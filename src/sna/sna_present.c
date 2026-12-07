@@ -1021,10 +1021,17 @@ sna_present_flip(RRCrtcPtr crtc,
 		DBG(("%s: flips still pending, stalling\n", __FUNCTION__));
 		pfd.fd = sna->kgem.fd;
 		pfd.events = POLLIN;
-		while (poll(&pfd, 1, 0) == 1)
-			sna_mode_wakeup(sna);
-		if (sna->mode.flip_active)
-			return FALSE;
+		/* Use a non-zero timeout so that flip completion events that
+		 * haven't yet landed in the fd (e.g. an in-flight flip)
+		 * are given a chance to arrive before we give up.
+		 *
+		 * A zero timeout causes an immediate return if the event is
+		 * still in transit, leaving flip_active > 0 and forcing a
+		 * spurious FALSE return that degrades to the blit path. */
+		do {
+			if (poll(&pfd, 1, 1) <= 0)
+				break;
+		} while (sna_mode_wakeup(sna) && sna->mode.flip_active);
 	}
 
 	bo = get_flip_bo(pixmap);
