@@ -1015,9 +1015,8 @@ void sna_present_cancel_flip(struct sna *sna)
 		const struct ust_msc *swap;
 
 		swap = sna_crtc_last_swap(sna_primary_crtc(sna));
-		present_event_notify(sna->present.unflip,
-				     swap_ust(swap), swap->msc);
-
+		sna->present.flipped = false;
+		present_event_notify(sna->present.unflip, swap_ust(swap), swap->msc);
 		sna->present.unflip = 0;
 	}
 }
